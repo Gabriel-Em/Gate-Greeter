@@ -6,6 +6,7 @@ import discord
 from discord.ext import commands
 
 from utils import (
+    format_username,
     get_env_int,
     get_env_float,
     get_env_int_list,
@@ -130,7 +131,7 @@ class QuarantineReleaseButton(discord.ui.DynamicItem[discord.ui.Button], templat
                 await interaction.message.edit(view=target_view)
             except Exception:
                 pass
-            await interaction.followup.send(f"✅ Released {member.name} into the wild.", ephemeral=True)
+            await interaction.followup.send(f"✅ Released {format_username(member.name)} into the wild.", ephemeral=True)
         else:
             await interaction.followup.send(f"⚠️ {msg}", ephemeral=True)
 
@@ -614,7 +615,7 @@ class Moderation(commands.Cog):
         q_type: str,
     ) -> bool:
         """Sends a release explanation DM to the member tailored to their quarantine type."""
-        by_str = f" by **{released_by_name}**" if released_by_name else ""
+        by_str = f" by **{format_username(released_by_name)}**" if released_by_name else ""
         guild_name = member.guild.name if member.guild else "the server"
 
         if q_type == "automod":
@@ -764,7 +765,7 @@ class Moderation(commands.Cog):
                 log_msg += f"\n- **Channel:** {source_ch.mention}"
 
         elif effective_type == "manual":
-            by_str = f" by **{quarantined_by.display_name}**" if quarantined_by else ""
+            by_str = f" by **{format_username(quarantined_by.display_name)}**" if quarantined_by else ""
             user_msg = (
                 f"🔒 {member.mention}, you have been placed in quarantine.\n\n"
                 f"Please wait here while staff reviews your case before you can be released into the wild."
@@ -885,7 +886,7 @@ class Moderation(commands.Cog):
 
         if log_channel:
             dm_status = "" if dm_sent else " *(DM could not be delivered: member has DMs closed)*"
-            log_text = f"🌿 **Quarantine Release:** {member.mention} (`{member.name}`) has been released into the wild by **{released_by.display_name}**.{dm_status}"
+            log_text = f"🌿 **Quarantine Release:** {member.mention} (`{member.name}`) has been released into the wild by **{format_username(released_by.display_name)}**.{dm_status}"
             if not quarantine_channel or log_channel.id != quarantine_channel.id:
                 try:
                     await log_channel.send(log_text)
@@ -976,7 +977,7 @@ class Moderation(commands.Cog):
         if success:
             quarantine_channel = self.get_quarantine_channel(ctx.guild)
             if not quarantine_channel or ctx.channel.id != quarantine_channel.id:
-                await ctx.send(f"🔒 **{member.display_name}** has been dragged to quarantine.")
+                await ctx.send(f"🔒 **{format_username(member.display_name)}** has been dragged to quarantine.")
         else:
             await ctx.send(f"⚠️ Could not quarantine {member.mention}.")
 

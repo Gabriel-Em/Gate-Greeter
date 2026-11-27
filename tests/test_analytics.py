@@ -946,6 +946,56 @@ class TestAnalyticsSync(unittest.IsolatedAsyncioTestCase):
         embed = self.ctx.send.call_args_list[-1].kwargs["embed"]
         self.assertEqual(embed.description, "**1.** bob — 9 messages\n**2.** alice — 5 messages")
 
+    async def test_topusers_escapes_markdown_in_usernames(self):
+        self._frozen_now()
+        await self.db.set_month_complete(2026, 1, True)
+        await self.db.record_messages_batch(
+            {
+                (2026, 1, 1001, "__user__"): 20,
+                (2026, 1, 1002, "__unclosed"): 10,
+                (2026, 1, 1003, "_italic_name"): 5,
+            },
+            {},
+            {},
+        )
+
+        await self.cog.topusers.callback(self.cog, self.ctx, 2026, 1)
+
+        embed = self.ctx.send.call_args_list[-1].kwargs["embed"]
+        self.assertEqual(
+            embed.description,
+            "**1.** \\_\\_user\\_\\_ — 20 messages\n"
+            "**2.** \\_\\_unclosed — 10 messages\n"
+            "**3.** \\_italic\\_name — 5 messages",
+        )
+
+    async def test_emojileaderboard_escapes_markdown_in_top_user_names(self):
+        await self.db.set_initial_sync_done(True)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        await self.db.record_emoji_batch(
+            {
+                (today, 1001, "__user__", "🔥"): 5,
+                (today, 1002, "**unclosed", "💀"): 3,
+            }
+        )
+
+        await self.cog.emojileaderboard.callback(self.cog, self.ctx)
+
+        embed = self.ctx.send.call_args_list[-1].kwargs["embed"]
+        self.assertIn("(Top user: **\\_\\_user\\_\\_** with 5)", embed.description)
+        self.assertIn("(Top user: **\\*\\*unclosed** with 3)", embed.description)
+
+    async def test_myemojis_keeps_plain_text_author_header_unescaped(self):
+        await self.db.set_initial_sync_done(True)
+        self.alice.display_name = "__user__"
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        await self.db.record_emoji_batch({(today, self.alice.id, "__user__", "🔥"): 2})
+
+        await self.cog.myemojis.callback(self.cog, self.ctx)
+
+        embed = self.ctx.send.call_args_list[-1].kwargs["embed"]
+        self.assertEqual(embed.author.name, "__user__'s Emoji Stats")
+
 
 if __name__ == "__main__":
     unittest.main()

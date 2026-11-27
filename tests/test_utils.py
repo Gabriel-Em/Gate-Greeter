@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from utils import get_env_float, get_env_int, get_env_int_list, is_env_enabled
+from utils import format_username, get_env_float, get_env_int, get_env_int_list, is_env_enabled
 
 
 class TestEnvInt(unittest.TestCase):
@@ -94,6 +94,42 @@ class TestEnvEnabled(unittest.TestCase):
             os.environ.pop("X_TEST_FLAG", None)
             self.assertIs(is_env_enabled("X_TEST_FLAG"), True)
             self.assertIs(is_env_enabled("X_TEST_FLAG", default=False), False)
+
+
+class TestFormatUsername(unittest.TestCase):
+    def test_plain_and_empty_names_are_unchanged(self):
+        self.assertEqual(format_username("alice"), "alice")
+        self.assertEqual(format_username("Alice 123"), "Alice 123")
+        self.assertEqual(format_username(""), "")
+
+    def test_paired_and_unmatched_underscores_are_escaped(self):
+        self.assertEqual(format_username("__user__"), r"\_\_user\_\_")
+        self.assertEqual(format_username("__user"), r"\_\_user")
+        self.assertEqual(format_username("_user"), r"\_user")
+        self.assertEqual(format_username("a_b_c"), r"a\_b\_c")
+
+    def test_all_discord_markdown_tokens_are_escaped(self):
+        self.assertEqual(format_username("**bold**"), r"\*\*bold\*\*")
+        self.assertEqual(format_username("*unclosed"), r"\*unclosed")
+        self.assertEqual(format_username("~~strike~~"), r"\~\~strike\~\~")
+        self.assertEqual(format_username("||spoiler||"), r"\|\|spoiler\|\|")
+        self.assertEqual(format_username("`code`"), r"\`code\`")
+        self.assertEqual(format_username(r"a\b"), r"a\\b")
+        self.assertEqual(format_username("> quote"), r"\> quote")
+        self.assertEqual(format_username("# heading"), r"\# heading")
+        self.assertEqual(format_username("[click](https://example.com)"), r"\[click](https://example.com)")
+
+    def test_underscores_inside_urls_are_escaped(self):
+        self.assertEqual(
+            format_username("https://example.com/a_b"),
+            r"https://example.com/a\_b",
+        )
+
+    def test_mentions_are_neutralized(self):
+        self.assertEqual(format_username("@everyone"), "@\u200beveryone")
+        self.assertEqual(format_username("@here"), "@\u200bhere")
+        self.assertEqual(format_username("<@123456789012345678>"), "<@\u200b123456789012345678>")
+        self.assertEqual(format_username("<@&123456789012345678>"), "<@\u200b&123456789012345678>")
 
 
 if __name__ == "__main__":

@@ -513,6 +513,69 @@ class TestQuarantineAndModeration(unittest.IsolatedAsyncioTestCase):
         # 1 untagged confirmation in other channel
         other_channel.send.assert_awaited_once_with(f"🔒 **{member.display_name}** has been dragged to quarantine.")
 
+    async def test_quarantine_and_release_escape_markdown_in_usernames(self):
+        """Usernames and display names with Markdown tokens are escaped in Discord messages but left raw in button labels."""
+        member = self._create_member(
+            user_id=12345,
+            name="__target__",
+            created_days_ago=300,
+            roles=[self.default_role, self.category_role, self.user_role1],
+        )
+        member.display_name = "__target__"
+        staff = self._create_member(user_id=777, name="staff_mod", roles=[self.staff_role])
+        staff.display_name = "**staff_mod"
+        self.guild.get_member.return_value = member
+
+        other_channel = MagicMock(spec=discord.TextChannel, id=888, name="mods-chat")
+        other_channel.send = AsyncMock()
+        ctx = MagicMock()
+        ctx.author = staff
+        ctx.guild = self.guild
+        ctx.channel = other_channel
+        ctx.send = other_channel.send
+
+        await self.cog.manual_quarantine.callback(self.cog, ctx, member, reason="Testing")
+
+        other_channel.send.assert_awaited_once_with(
+            r"🔒 **\_\_target\_\_** has been dragged to quarantine."
+        )
+        q_log = self.quarantine_logs_channel.send.call_args.args[0]
+        self.assertIn(r"by **\*\*staff\_mod**", q_log)
+
+        # Simulate release via dynamic button
+        member.roles = [self.default_role, self.q_role]
+        self.quarantine_logs_channel.send.reset_mock()
+
+        button = QuarantineReleaseButton(member.id)
+        interaction = MagicMock(spec=discord.Interaction)
+        interaction.client = self.bot
+        self.bot.get_cog.return_value = self.cog
+        interaction.guild = self.guild
+        interaction.user = staff
+        interaction.user.guild_permissions.manage_roles = True
+        interaction.response = MagicMock()
+        interaction.response.defer = AsyncMock()
+        interaction.followup = MagicMock()
+        interaction.followup.send = AsyncMock()
+        interaction.channel = self.quarantine_channel
+        interaction.message = MagicMock()
+        interaction.message.edit = AsyncMock()
+        interaction.message.reply = AsyncMock()
+        interaction.message.channel = self.quarantine_channel
+
+        await button.callback(interaction)
+
+        # Button label is plain text (must NOT be escaped)
+        self.assertEqual(button.item.label, "Released by **staff_mod")
+        # Ephemeral followup, DM, and release log render Markdown (MUST be escaped)
+        interaction.followup.send.assert_awaited_once_with(
+            r"✅ Released \_\_target\_\_ into the wild.", ephemeral=True
+        )
+        dm_text = member.send.call_args.args[0]
+        self.assertIn(r"by **\*\*staff\_mod**", dm_text)
+        release_log = self.quarantine_logs_channel.send.call_args.args[0]
+        self.assertIn(r"by **\*\*staff\_mod**", release_log)
+
     async def test_release_button_click_by_non_staff_denied(self):
         """Non-staff clicking the release button gets rejected."""
         member = self._create_member(roles=[self.default_role, self.q_role])

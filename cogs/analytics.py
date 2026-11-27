@@ -11,6 +11,7 @@ import discord
 from discord.ext import commands, tasks
 
 from utils import (
+    format_username,
     get_env_int,
     get_env_int_list,
 )
@@ -835,7 +836,7 @@ class Analytics(commands.Cog):
         embed = discord.Embed(title=f"🏆 Top Active Users ({title})", color=discord.Color.gold())
         embed.description = "\n".join(
             [
-                f"**{rank}.** {name} — {count:,} messages"
+                f"**{rank}.** {format_username(name)} — {count:,} messages"
                 for rank, (name, count) in enumerate(top_users, 1)
             ]
         )
@@ -1108,7 +1109,7 @@ class Analytics(commands.Cog):
 
         lines = [
             f"**{rank}.** {emoji} — **{total:,}** use{'s' if total != 1 else ''} "
-            f"(Top user: **{top_name}** with {top_uses:,})"
+            f"(Top user: **{format_username(top_name)}** with {top_uses:,})"
             for rank, (emoji, total, top_name, top_uses) in enumerate(leaderboard, 1)
         ]
 

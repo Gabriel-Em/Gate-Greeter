@@ -3,7 +3,17 @@ import re
 import json
 import math
 
+import discord
+
 _INT_PATTERN = re.compile(r"-?[0-9]+")
+
+
+def format_username(name: str) -> str:
+    """Escapes Discord Markdown and mention tokens so a username displays literally."""
+    return discord.utils.escape_markdown(
+        discord.utils.escape_mentions(name),
+        ignore_links=False,
+    )
 
 
 def save_json_data(filepath: str, data: dict) -> None:
